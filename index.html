@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Runway — Cash Flow Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root{
+    --ink:#18222f; --muted:#657084; --faint:#94a0b3;
+    --paper:#eaeef3; --card:#ffffff; --line:#e2e7ee;
+    --brand:#0b7a6b; --brand-soft:#e4f2ef; --brand-ink:#075c50;
+    --pos:#12805c; --warn:#bd7d00; --warn-soft:#fbf1dc; --danger:#c0392b; --danger-soft:#fbe9e7;
+    --shadow:0 1px 2px rgba(20,30,45,.04), 0 8px 24px rgba(20,30,45,.06);
+    --r:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:var(--paper); color:var(--ink);
+    font-size:15px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.num,.brandmark{font-family:'Space Grotesk','Inter',system-ui,sans-serif}
+  .num{font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+  .app{max-width:960px; margin:0 auto; padding:0 16px 120px}
+
+  /* Header */
+  header{display:flex; align-items:center; justify-content:space-between; padding:22px 4px 14px}
+  .brandmark{display:flex; align-items:center; gap:10px; font-weight:700; font-size:19px; letter-spacing:-.02em}
+  .dot{width:11px; height:11px; border-radius:50%; background:var(--brand); box-shadow:0 0 0 4px var(--brand-soft)}
+  .today{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+  /* Hero */
+  .hero{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px 24px; box-shadow:var(--shadow); margin-bottom:14px}
+  .hero .eyebrow{font-size:12px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); font-weight:600}
+  .hero .big{font-family:'Space Grotesk'; font-weight:600; font-size:46px; letter-spacing:-.03em; line-height:1.05; margin-top:6px}
+  .hero .sub{color:var(--muted); font-size:14px; margin-top:6px}
+  .hero.tight .big{color:var(--warn)} .hero.neg .big{color:var(--danger)}
+  .hero .pill{display:inline-flex; align-items:center; gap:6px; margin-top:12px; font-size:13px; font-weight:600; padding:5px 11px; border-radius:999px; background:var(--brand-soft); color:var(--brand-ink)}
+  .hero.tight .pill{background:var(--warn-soft); color:var(--warn)} .hero.neg .pill{background:var(--danger-soft); color:var(--danger)}
+
+  /* Stat row */
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; box-shadow:var(--shadow)}
+  .stat .k{font-size:12px; color:var(--muted); font-weight:500}
+  .stat .v{font-family:'Space Grotesk'; font-weight:600; font-size:22px; margin-top:3px; letter-spacing:-.02em}
+  .stat .v.small{font-size:16px}
+
+  /* Card */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); margin-bottom:14px; overflow:hidden}
+  .card .head{display:flex; align-items:center; justify-content:space-between; padding:16px 18px 12px}
+  .card .head h2{font-size:16px; font-weight:600; letter-spacing:-.01em}
+  .card .head .hint{font-size:12.5px; color:var(--muted)}
+  .card .body{padding:0 18px 18px}
+  canvas{max-width:100%}
+
+  /* Event list */
+  .ev{display:flex; align-items:center; gap:12px; padding:11px 18px; border-top:1px solid var(--line)}
+  .ev:first-child{border-top:none}
+  .ev .date{width:52px; flex:none; text-align:center}
+  .ev .date .d{font-family:'Space Grotesk'; font-weight:600; font-size:17px; line-height:1}
+  .ev .date .m{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--faint)}
+  .ev .info{flex:1; min-width:0}
+  .ev .info .nm{font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .ev .info .tag{font-size:12px; color:var(--muted)}
+  .ev .amt{font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap}
+  .ev .amt.out{color:var(--ink)} .ev .amt.in{color:var(--pos)}
+  .ev .run{width:82px; flex:none; text-align:right; font-variant-numeric:tabular-nums; font-size:13px; color:var(--muted)}
+  .ev .run.tight{color:var(--warn); font-weight:600} .ev .run.neg{color:var(--danger); font-weight:600}
+  .ev.payday{background:linear-gradient(90deg, var(--brand-soft), transparent)}
+
+  /* Rows (bills/subs/accts) */
+  .row{display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid var(--line)}
+  .row:first-child{border-top:none}
+  .row .rn{flex:1; min-width:0}
+  .row .rn .t{font-weight:500}
+  .row .rn .s{font-size:12.5px; color:var(--muted)}
+  .row .ra{font-variant-numeric:tabular-nums; font-weight:600}
+  .chip{font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; background:#eef1f5; color:var(--muted)}
+  .chip.soon{background:var(--warn-soft); color:var(--warn)}
+  .chip.today{background:var(--danger-soft); color:var(--danger)}
+  .iconbtn{border:none; background:none; color:var(--faint); cursor:pointer; padding:6px; border-radius:8px; font-size:15px; line-height:1}
+  .iconbtn:hover{background:#f1f4f8; color:var(--ink)}
+
+  /* Buttons */
+  button.btn{font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:9px 14px; transition:.15s}
+  button.btn:hover{border-color:#cdd5e0}
+  button.btn.primary{background:var(--brand); border-color:var(--brand); color:#fff}
+  button.btn.primary:hover{background:var(--brand-ink)}
+  button.btn.ghost{background:none; border:none; color:var(--brand-ink)}
+  .addbtn{font-size:13px; font-weight:600; color:var(--brand-ink); background:var(--brand-soft); border:none; padding:6px 12px; border-radius:999px; cursor:pointer}
+
+  /* Nav */
+  nav{position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.92); backdrop-filter:blur(12px); border-top:1px solid var(--line); z-index:40}
+  .navinner{max-width:960px; margin:0 auto; display:flex; justify-content:space-around; padding:8px max(16px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom))}
+  .navbtn{flex:1; border:none; background:none; cursor:pointer; padding:6px 4px; display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--faint); font-family:inherit; font-size:11px; font-weight:600}
+  .navbtn svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+  .navbtn.active{color:var(--brand)}
+  .fab{position:fixed; right:max(18px,env(safe-area-inset-right)); bottom:calc(72px + env(safe-area-inset-bottom)); z-index:41; width:56px; height:56px; border-radius:18px; background:var(--brand); color:#fff; border:none; box-shadow:0 8px 22px rgba(11,122,107,.4); cursor:pointer; font-size:26px; display:flex; align-items:center; justify-content:center}
+  .fab:hover{background:var(--brand-ink)}
+
+  .view{display:none} .view.active{display:block; animation:fade .25s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)}to{opacity:1; transform:none}}
+  .empty{padding:34px 18px; text-align:center; color:var(--muted); font-size:14px}
+  .section-title{font-family:'Space Grotesk'; font-weight:600; font-size:15px; margin:20px 4px 8px; letter-spacing:-.01em}
+
+  /* Modal */
+  .scrim{position:fixed; inset:0; background:rgba(18,26,38,.42); backdrop-filter:blur(2px); z-index:50; display:none; align-items:flex-end; justify-content:center}
+  .scrim.open{display:flex}
+  .modal{background:var(--card); width:100%; max-width:520px; border-radius:22px 22px 0 0; padding:20px 20px calc(24px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; animation:slideup .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes slideup{from{transform:translateY(100%)}to{transform:none}}
+  @media(min-width:560px){ .scrim{align-items:center} .modal{border-radius:22px} }
+  .modal h3{font-size:19px; font-weight:600; margin-bottom:16px; letter-spacing:-.01em}
+  .field{margin-bottom:13px}
+  .field label{display:block; font-size:12.5px; font-weight:600; color:var(--muted); margin-bottom:5px}
+  .field input, .field select{width:100%; font-family:inherit; font-size:15px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fbfcfd; color:var(--ink)}
+  .field input:focus, .field select:focus{outline:none; border-color:var(--brand); background:#fff}
+  .seg{display:flex; gap:6px}
+  .seg button{flex:1; font-family:inherit; font-size:13.5px; font-weight:600; padding:9px; border-radius:10px; border:1px solid var(--line); background:#fbfcfd; color:var(--muted); cursor:pointer}
+  .seg button.on{background:var(--brand-soft); border-color:var(--brand); color:var(--brand-ink)}
+  .modal .actions{display:flex; gap:10px; margin-top:18px}
+  .modal .actions .btn{flex:1; text-align:center}
+  .twocol{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .note{font-size:12.5px; color:var(--muted); background:#f4f6f9; border-radius:10px; padding:10px 12px; margin-top:6px}
+
+  @media(max-width:600px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .hero .big{font-size:40px}
+    .app{padding:0 12px 120px}
+    .ev .run{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brandmark"><span class="dot"></span>Runway</div>
+    <div class="today" id="todayLabel"></div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <section class="view active" id="view-dash">
+    <div class="hero" id="hero">
+      <div class="eyebrow">Safe to spend before next payday</div>
+      <div class="big num" id="heroNum">$0</div>
+      <div class="sub" id="heroSub"></div>
+      <div class="pill" id="heroPill"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Chime</div><div class="v num" id="sChime">$0</div></div>
+      <div class="stat"><div class="k">SoFi</div><div class="v num" id="sSofi">$0</div></div>
+      <div class="stat"><div class="k">Net worth</div><div class="v num small" id="sNet">$0</div></div>
+      <div class="stat"><div class="k">Subscriptions / mo</div><div class="v num small" id="sSubs">$0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="head"><h2>Your runway</h2><span class="hint" id="runwayHint">next 60 days</span></div>
+      <div class="body"><canvas id="chart" height="150"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="head"><h2>What's coming</h2><span class="hint">balance after each</span></div>
+      <div id="upcoming"></div>
+    </div>
+  </section>
+
+  <!-- TRANSACTIONS -->
+  <section class="view" id="view-tx">
+    <div class="card">
+      <div class="head"><h2>Money in &amp; out</h2><button class="addbtn" onclick="openTx()">+ Add</button></div>
+      <div id="txList"></div>
+    </div>
+  </section>
+
+  <!-- BILLS -->
+  <section class="view" id="view-bills">
+    <div class="card">
+      <div class="head"><h2>Bills</h2><button class="addbtn" onclick="openBill()">+ Add</button></div>
+      <div id="billList"></div>
+    </div>
+  </section>
+
+  <!-- SUBSCRIPTIONS -->
+  <section class="view" id="view-subs">
+    <div class="card">
+      <div class="head"><h2>Subscriptions</h2><button class="addbtn" onclick="openSub()">+ Add</button></div>
+      <div id="subList"></div>
+    </div>
+  </section>
+
+  <!-- ACCOUNTS -->
+  <section class="view" id="view-accts">
+    <div class="card">
+      <div class="head"><h2>Accounts</h2><span class="hint">starting balance + activity</span></div>
+      <div id="acctList"></div>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Paychecks</h2><span class="hint">twice a month</span></div>
+      <div class="row"><div class="rn"><div class="t">Deposit amount</div><div class="s">Paid on the 10th &amp; 25th</div></div><div class="ra num" id="payAmt">$0</div><button class="iconbtn" onclick="openPay()">✎</button></div>
+    </div>
+    <div class="card">
+      <div class="body" style="padding-top:16px">
+        <button class="btn ghost" onclick="resetAll()" style="color:var(--danger)">Reset app to preloaded data</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<button class="fab" onclick="openTx()" aria-label="Add transaction">+</button>
+
+<nav>
+  <div class="navinner">
+    <button class="navbtn active" data-v="dash" onclick="go('dash')"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+    <button class="navbtn" data-v="tx" onclick="go('tx')"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg>Activity</button>
+    <button class="navbtn" data-v="bills" onclick="go('bills')"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Bills</button>
+    <button class="navbtn" data-v="subs" onclick="go('subs')"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M4 8h16M4 16h16"/></svg>Subs</button>
+    <button class="navbtn" data-v="accts" onclick="go('accts')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg>Accounts</button>
+  </div>
+</nav>
+
+<!-- MODAL -->
+<div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ---------- storage ---------- */
+const KEY='runway-state-v1';
+const store={
+  async get(){
+    try{ if(window.storage){ const r=await window.storage.get(KEY); return r&&r.value?JSON.parse(r.value):null; } }catch(e){}
+    try{ const v=localStorage.getItem(KEY); return v?JSON.parse(v):null; }catch(e){}
+    return null;
+  },
+  async set(s){
+    const str=JSON.stringify(s);
+    try{ if(window.storage){ await window.storage.set(KEY,str); return; } }catch(e){}
+    try{ localStorage.setItem(KEY,str); }catch(e){}
+  }
+};
+let state=null;
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* ---------- seed (Jeanne's real data) ---------- */
+function seed(){
+  return {
+    accounts:[
+      {id:uid(),name:'Chime',kind:'checking',opening:0},
+      {id:uid(),name:'SoFi',kind:'savings',opening:0}
+    ],
+    tx:[],
+    bills:[],
+    subs:[],
+    pay:{amount:0,days:[10,25]},
+    buffer:200
+  };
+}
+
+/* ---------- helpers ---------- */
+const money=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:0});
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function today(){ const d=new Date(); d.setHours(0,0,0,0); return d; }
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function parseD(s){ const p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
+function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+function acctBalance(name){ let b=0; state.accounts.forEach(a=>{if(a.name===name)b+=a.opening;}); state.tx.forEach(t=>{ if(t.account===name && t.cleared) b+=t.amount; }); return b; }
+function subsMonthly(){ return state.subs.reduce((s,x)=>s+x.amount,0); }
+
+/* ---------- projection engine ---------- */
+function buildEvents(start,end){
+  const evs=[];
+  // paydays
+  let d=new Date(start.getFullYear(),start.getMonth(),1);
+  while(d<=end){
+    state.pay.days.forEach(day=>{
+      const dt=new Date(d.getFullYear(),d.getMonth(),Math.min(day,daysInMonth(d.getFullYear(),d.getMonth())));
+      if(dt>=start && dt<=end) evs.push({date:dt,name:'Paycheck',tag:'Income',amount:state.pay.amount,kind:'in'});
+    });
+    d.setMonth(d.getMonth()+1);
+  }
+  // bills
+  state.bills.forEach(b=>{
+    if(b.type==='once'){
+      if(b.paid) return; const dt=parseD(b.date);
+      if(dt>=start && dt<=end) evs.push({date:dt,name:b.name,tag:b.cat,amount:-b.amount,kind:'bill'});
+    }else{
+      let m=new Date(start.getFullYear(),start.getMonth(),1);
+      while(m<=end){
+        const dt=new Date(m.getFullYear(),m.getMonth(),Math.min(b.day,daysInMonth(m.getFullYear(),m.getMonth())));
+        if(dt>=start && dt<=end) evs.push({date:dt,name:b.name,tag:b.cat,amount:-b.amount,kind:'bill'});
+        m.setMonth(m.getMonth()+1);
+      }
+    }
+  });
+  // subs
+  state.subs.forEach(s=>{
+    let m=new Date(start.getFullYear(),start.getMonth(),1);
+    while(m<=end){
+      const dt=new Date(m.getFullYear(),m.getMonth(),Math.min(s.day,daysInMonth(m.getFullYear(),m.getMonth())));
+      if(dt>=start && dt<=end) evs.push({date:dt,name:s.name+(s.est?' *':''),tag:'Subscription',amount:-s.amount,kind:'sub'});
+      m.setMonth(m.getMonth()+1);
+    }
+  });
+  evs.sort((a,b)=> a.date-b.date || (b.kind==='in')-(a.kind==='in'));
+  return evs;
+}
+function project(){
+  const start=today(), end=new Date(today()); end.setDate(end.getDate()+60);
+  const evs=buildEvents(start,end);
+  let bal=acctBalance('Chime');
+  const nextPay=evs.find(e=>e.kind==='in');
+  const nextPayDate=nextPay?nextPay.date:null;
+  let lowBeforePay=bal, lowOverall=bal, lowDate=start;
+  const walked=evs.map(e=>{
+    bal=Math.round((bal+e.amount)*100)/100;
+    if(nextPayDate && e.date<nextPayDate && bal<lowBeforePay) lowBeforePay=bal;
+    if(bal<lowOverall){ lowOverall=bal; lowDate=e.date; }
+    return {...e, run:bal};
+  });
+  return {start,end,evs:walked,startBal:acctBalance('Chime'),nextPayDate,lowBeforePay,lowOverall,lowDate,buffer:state.buffer};
+}
+
+/* ---------- render ---------- */
+let chart=null;
+function render(){
+  document.getElementById('todayLabel').textContent = today().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const p=project();
+  const chime=acctBalance('Chime'), sofi=acctBalance('SoFi');
+  const net=state.accounts.reduce((s,a)=>s+acctBalance(a.name),0);
+
+  // hero: safe-to-spend = lowest projected balance before next payday, minus buffer
+  const safe=Math.max(0, (p.nextPayDate? p.lowBeforePay : chime) - state.buffer);
+  const hero=document.getElementById('hero');
+  hero.className='hero'+(safe<=0?' neg':(safe<300?' tight':''));
+  document.getElementById('heroNum').textContent=money0(safe);
+  const lowTxt = p.nextPayDate? `Your balance dips to about ${money0(p.lowBeforePay)} on ${p.lowDate.toLocaleDateString('en-US',{month:'short',day:'numeric'})}, before your next paycheck ${p.nextPayDate.toLocaleDateString('en-US',{month:'short',day:'numeric'})}.` : 'No upcoming paycheck scheduled.';
+  document.getElementById('heroSub').textContent=lowTxt;
+  const pill=document.getElementById('heroPill');
+  pill.textContent = safe<=0? 'Tight — bills exceed your balance before payday' : (safe<300? `Keeping a ${money0(state.buffer)} buffer` : `${money0(state.buffer)} buffer kept aside`);
+
+  document.getElementById('sChime').textContent=money(chime);
+  document.getElementById('sSofi').textContent=money(sofi);
+  document.getElementById('sNet').textContent=money(net);
+  document.getElementById('sSubs').textContent=money(subsMonthly());
+
+  drawChart(p);
+  renderUpcoming(p);
+  renderTx(); renderBills(); renderSubs(); renderAccts();
+  document.getElementById('payAmt').textContent=money(state.pay.amount);
+  store.set(state);
+}
+
+function drawChart(p){
+  const labels=[], data=[], colors=[];
+  labels.push(''); data.push(p.startBal); colors.push('#0b7a6b');
+  p.evs.forEach(e=>{
+    labels.push(e.date.toLocaleDateString('en-US',{month:'short',day:'numeric'}));
+    data.push(e.run);
+    colors.push(e.run<0?'#c0392b':(e.run<state.buffer?'#bd7d00':(e.kind==='in'?'#12805c':'#0b7a6b')));
+  });
+  const ctx=document.getElementById('chart');
+  if(chart) chart.destroy();
+  chart=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{
+      data, tension:.25, borderColor:'#0b7a6b', borderWidth:2,
+      fill:true, backgroundColor:(c)=>{const g=c.chart.ctx.createLinearGradient(0,0,0,180); g.addColorStop(0,'rgba(11,122,107,.18)'); g.addColorStop(1,'rgba(11,122,107,0)'); return g;},
+      pointRadius:data.map((v,i)=> (v<state.buffer||colors[i]==='#12805c')?3.5:0),
+      pointBackgroundColor:colors, pointBorderColor:'#fff', pointBorderWidth:1.5
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{
+        callbacks:{ title:(t)=>{const e=p.evs[t[0].dataIndex-1]; return e? e.name : 'Today';}, label:(t)=>{const e=p.evs[t.dataIndex-1]; const d=e?(e.amount>0?'+':'')+money(e.amount)+'  →  ':''; return d+money(t.parsed.y)+' left';} }
+      }},
+      scales:{
+        x:{grid:{display:false}, ticks:{maxTicksLimit:8, color:'#94a0b3', font:{size:10}}},
+        y:{grid:{color:'#eef1f5'}, ticks:{color:'#94a0b3', font:{size:11}, callback:v=>'$'+(v/1000).toFixed(v%1000?1:0)+'k'}}
+      }
+    }
+  });
+}
+
+function renderUpcoming(p){
+  const el=document.getElementById('upcoming');
+  const soon=p.evs.slice(0,16);
+  if(!soon.length){ el.innerHTML='<div class="empty">Nothing scheduled in the next 60 days.</div>'; return; }
+  el.innerHTML=soon.map(e=>{
+    const rc = e.run<0?'neg':(e.run<state.buffer?'tight':'');
+    return `<div class="ev ${e.kind==='in'?'payday':''}">
+      <div class="date"><div class="d">${e.date.getDate()}</div><div class="m">${MON[e.date.getMonth()]}</div></div>
+      <div class="info"><div class="nm">${e.name}</div><div class="tag">${e.tag}</div></div>
+      <div class="amt ${e.kind==='in'?'in':'out'}">${e.amount>0?'+':''}${money(e.amount)}</div>
+      <div class="run ${rc}">${money0(e.run)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTx(){
+  const el=document.getElementById('txList');
+  const items=[...state.tx].sort((a,b)=> b.date.localeCompare(a.date));
+  if(!items.length){ el.innerHTML='<div class="empty">No transactions yet. Tap + to log one.</div>'; return; }
+  el.innerHTML=items.map(t=>`<div class="row">
+    <div class="rn"><div class="t">${t.merchant||'(no name)'}</div><div class="s">${parseD(t.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})} · ${t.account} · ${t.category}${t.cleared?'':' · pending'}</div></div>
+    <div class="ra" style="color:${t.amount>=0?'var(--pos)':'var(--ink)'}">${t.amount>0?'+':''}${money(t.amount)}</div>
+    <button class="iconbtn" onclick="delTx('${t.id}')">✕</button></div>`).join('');
+}
+function renderBills(){
+  const el=document.getElementById('billList'), t=today();
+  const items=[...state.bills].map(b=>{ const nd=nextDate(b); return {b,nd}; }).sort((a,b)=> (a.nd?a.nd:9e15)-(b.nd?b.nd:9e15));
+  el.innerHTML=items.map(({b,nd})=>{
+    let chip='';
+    if(nd){ const dd=Math.round((nd-t)/864e5); chip = dd<=0?'<span class="chip today">due today</span>':(dd<=7?`<span class="chip soon">in ${dd}d</span>`:`<span class="chip">${nd.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>`); }
+    else chip='<span class="chip">paid</span>';
+    return `<div class="row"><div class="rn"><div class="t">${b.name}${b.type==='once'?' · one-time':''}</div><div class="s">${b.cat}</div></div>
+      ${chip}<div class="ra">${money(b.amount)}</div>
+      ${nd?`<button class="iconbtn" title="Log payment" onclick="payBill('${b.id}')">✓</button>`:''}
+      <button class="iconbtn" onclick="delBill('${b.id}')">✕</button></div>`;
+  }).join('');
+}
+function renderSubs(){
+  const el=document.getElementById('subList');
+  const items=[...state.subs].sort((a,b)=>b.amount-a.amount);
+  const total=subsMonthly();
+  el.innerHTML=items.map(s=>`<div class="row"><div class="rn"><div class="t">${s.name}${s.est?' <span class="s">· date est.</span>':''}</div><div class="s">renews the ${ordinal(s.day)}</div></div><div class="ra">${money(s.amount)}</div><button class="iconbtn" onclick="delSub('${s.id}')">✕</button></div>`).join('')
+    + `<div class="row" style="background:#f7f9fb"><div class="rn"><div class="t">Total</div><div class="s">${items.length} subscriptions · ${money(total*12)}/yr</div></div><div class="ra num">${money(total)}</div><div style="width:30px"></div></div>`;
+}
+function renderAccts(){
+  const el=document.getElementById('acctList');
+  el.innerHTML=state.accounts.map(a=>`<div class="row"><div class="rn"><div class="t">${a.name}</div><div class="s">${a.kind} · starts at ${money(a.opening)}</div></div><div class="ra num">${money(acctBalance(a.name))}</div><button class="iconbtn" onclick="openAcct('${a.id}')">✎</button></div>`).join('');
+}
+function ordinal(n){ const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+function nextDate(b){
+  const t=today();
+  if(b.type==='once'){ if(b.paid) return null; const d=parseD(b.date); return d>=t?d:null; }
+  let m=new Date(t.getFullYear(),t.getMonth(),1);
+  for(let i=0;i<14;i++){ const d=new Date(m.getFullYear(),m.getMonth(),Math.min(b.day,daysInMonth(m.getFullYear(),m.getMonth()))); if(d>=t) return d; m.setMonth(m.getMonth()+1); }
+  return null;
+}
+
+/* ---------- nav ---------- */
+function go(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.v===v));
+  window.scrollTo(0,0);
+}
+
+/* ---------- modal ---------- */
+const scrim=document.getElementById('scrim'), modal=document.getElementById('modal');
+function closeModal(){ scrim.classList.remove('open'); }
+function openM(html){ modal.innerHTML=html; scrim.classList.add('open'); }
+const cats=['Housing','Food','Restaurants','Gas','Insurance','Car','Debt','Medical','Shopping','Entertainment','Subscriptions','Education','Family','Income','Transfer','Other'];
+
+function openTx(){
+  const opts=state.accounts.map(a=>`<option>${a.name}</option>`).join('');
+  const catopts=cats.map(c=>`<option>${c}</option>`).join('');
+  openM(`<h3>Log money in or out</h3>
+    <div class="field"><label>Direction</label><div class="seg" id="txdir">
+      <button class="on" data-d="out" onclick="segPick(this,'txdir')">Money out</button>
+      <button data-d="in" onclick="segPick(this,'txdir')">Money in</button></div></div>
+    <div class="twocol">
+      <div class="field"><label>Amount</label><input id="txamt" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div class="field"><label>Date</label><input id="txdate" type="date" value="${ymd(today())}"></div>
+    </div>
+    <div class="field"><label>Merchant / who</label><input id="txmerch" placeholder="e.g. Trader Joe's"></div>
+    <div class="twocol">
+      <div class="field"><label>Account</label><select id="txacct">${opts}</select></div>
+      <div class="field"><label>Category</label><select id="txcat">${catopts}</select></div>
+    </div>
+    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveTx()">Save</button></div>`);
+}
+function segPick(btn,group){ document.querySelectorAll('#'+group+' button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+function saveTx(){
+  const amt=parseFloat(document.getElementById('txamt').value); if(!amt||amt<=0){ document.getElementById('txamt').focus(); return; }
+  const dir=document.querySelector('#txdir .on').dataset.d;
+  state.tx.push({id:uid(),date:document.getElementById('txdate').value||ymd(today()),account:document.getElementById('txacct').value,merchant:document.getElementById('txmerch').value.trim(),category:document.getElementById('txcat').value,amount:dir==='in'?amt:-amt,cleared:true});
+  closeModal(); render();
+}
+function delTx(id){ state.tx=state.tx.filter(t=>t.id!==id); render(); }
+
+function openBill(b){
+  const catopts=cats.map(c=>`<option ${b&&b.cat===c?'selected':''}>${c}</option>`).join('');
+  const isOnce=b?b.type==='once':false;
+  openM(`<h3>${b?'Edit':'Add'} bill</h3>
+    <div class="field"><label>Name</label><input id="bnm" value="${b?b.name:''}" placeholder="e.g. Electric"></div>
+    <div class="twocol">
+      <div class="field"><label>Amount</label><input id="bamt" type="number" inputmode="decimal" value="${b?b.amount:''}" placeholder="0.00"></div>
+      <div class="field"><label>Category</label><select id="bcat">${catopts}</select></div>
+    </div>
+    <div class="field"><label>Repeats</label><div class="seg" id="btype">
+      <button class="${isOnce?'':'on'}" data-d="monthly" onclick="segPick(this,'btype');billTypeUI()">Every month</button>
+      <button class="${isOnce?'on':''}" data-d="once" onclick="segPick(this,'btype');billTypeUI()">One-time</button></div></div>
+    <div class="field" id="bwhen"></div>
+    <input type="hidden" id="bid" value="${b?b.id:''}">
+    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveBill()">Save</button></div>`);
+  window._editBill=b||null; billTypeUI();
+}
+function billTypeUI(){
+  const t=document.querySelector('#btype .on').dataset.d, b=window._editBill;
+  document.getElementById('bwhen').innerHTML = t==='monthly'
+    ? `<label>Day of month it's due</label><input id="bday" type="number" min="1" max="31" value="${b&&b.day?b.day:1}">`
+    : `<label>Date</label><input id="bdate" type="date" value="${b&&b.date?b.date:ymd(today())}">`;
+}
+function saveBill(){
+  const amt=parseFloat(document.getElementById('bamt').value); const nm=document.getElementById('bnm').value.trim();
+  if(!nm||!amt){ return; }
+  const t=document.querySelector('#btype .on').dataset.d, id=document.getElementById('bid').value;
+  const rec={name:nm,cat:document.getElementById('bcat').value,amount:amt,type:t};
+  if(t==='monthly') rec.day=parseInt(document.getElementById('bday').value)||1; else { rec.date=document.getElementById('bdate').value; rec.paid=false; }
+  if(id){ const i=state.bills.findIndex(x=>x.id===id); rec.id=id; if(state.bills[i].type==='once'&&t==='once') rec.paid=state.bills[i].paid||false; state.bills[i]=rec; }
+  else { rec.id=uid(); state.bills.push(rec); }
+  closeModal(); render();
+}
+function delBill(id){ state.bills=state.bills.filter(b=>b.id!==id); render(); }
+function payBill(id){
+  const b=state.bills.find(x=>x.id===id); if(!b) return;
+  state.tx.push({id:uid(),date:ymd(today()),account:'Chime',merchant:b.name,category:b.cat,amount:-b.amount,cleared:true});
+  if(b.type==='once') b.paid=true;
+  render(); go('tx');
+}
+
+function openSub(){
+  openM(`<h3>Add subscription</h3>
+    <div class="field"><label>Name</label><input id="snm" placeholder="e.g. Hulu"></div>
+    <div class="twocol">
+      <div class="field"><label>Monthly cost</label><input id="samt" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div class="field"><label>Renews on day</label><input id="sday" type="number" min="1" max="31" value="1"></div>
+    </div>
+    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveSub()">Save</button></div>`);
+}
+function saveSub(){
+  const nm=document.getElementById('snm').value.trim(), amt=parseFloat(document.getElementById('samt').value);
+  if(!nm||!amt) return;
+  state.subs.push({id:uid(),name:nm,amount:amt,day:parseInt(document.getElementById('sday').value)||1});
+  closeModal(); render();
+}
+function delSub(id){ state.subs=state.subs.filter(s=>s.id!==id); render(); }
+
+function openAcct(id){
+  const a=state.accounts.find(x=>x.id===id);
+  openM(`<h3>Edit ${a.name}</h3>
+    <div class="field"><label>Account name</label><input id="anm" value="${a.name}"></div>
+    <div class="field"><label>Starting balance</label><input id="aop" type="number" inputmode="decimal" value="${a.opening}"></div>
+    <div class="note">Your live balance = starting balance + everything logged in Activity. If your bank shows a different number, adjust the starting balance to match.</div>
+    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveAcct('${id}')">Save</button></div>`);
+}
+function saveAcct(id){
+  const a=state.accounts.find(x=>x.id===id); const newName=document.getElementById('anm').value.trim()||a.name;
+  if(newName!==a.name){ state.tx.forEach(t=>{if(t.account===a.name)t.account=newName;}); a.name=newName; }
+  a.opening=parseFloat(document.getElementById('aop').value)||0; closeModal(); render();
+}
+function openPay(){
+  openM(`<h3>Paycheck</h3>
+    <div class="field"><label>Deposit amount (each paycheck)</label><input id="pamt" type="number" inputmode="decimal" value="${state.pay.amount}"></div>
+    <div class="note">Paid on the 10th and 25th of each month. Both projected automatically.</div>
+    <div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="savePay()">Save</button></div>`);
+}
+function savePay(){ state.pay.amount=parseFloat(document.getElementById('pamt').value)||0; closeModal(); render(); }
+
+function resetAll(){ if(confirm('Reset everything back to your preloaded data? Any changes you made will be lost.')){ state=seed(); render(); go('dash'); } }
+
+/* ---------- boot ---------- */
+(async function(){
+  state=await store.get();
+  if(!state){ state=seed(); await store.set(state); }
+  render();
+})();
+</script>
+</body>
+</html>
